@@ -1,0 +1,77 @@
+package app.duovisium.player
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BarDetectTest {
+    private fun frame(rows: Int, barRows: Int, cols: Int, barCols: Int): Pair<DoubleArray, DoubleArray> {
+        val r = DoubleArray(rows) { if (it < barRows || it >= rows - barRows) 0.0 else 120.0 }
+        val c = DoubleArray(cols) { if (it < barCols || it >= cols - barCols) 0.0 else 120.0 }
+        return r to c
+    }
+
+    @Test fun letterboxDetected() {
+        val (r, c) = frame(90, 12, 160, 0)
+        val crop = BarDetect.detect(r, c)
+        assertEquals(12.0 / 90, crop.top.toDouble(), 0.001)
+        assertEquals(crop.top, crop.bottom)
+        assertEquals(0f, crop.left)
+    }
+
+    @Test fun pillarboxDetected() {
+        val (r, c) = frame(90, 0, 160, 20)
+        val crop = BarDetect.detect(r, c)
+        assertEquals(20.0 / 160, crop.left.toDouble(), 0.001)
+        assertEquals(0f, crop.top)
+    }
+
+    @Test fun darkSceneNotCropped() {
+        val r = DoubleArray(90) { 30.0 }; val c = DoubleArray(160) { 30.0 }
+        assertTrue(BarDetect.detect(r, c).isNone)
+    }
+
+    @Test fun asymmetricNotCropped() {
+        val r = DoubleArray(90) { if (it < 15) 0.0 else 120.0 }
+        val c = DoubleArray(160) { 120.0 }
+        assertTrue(BarDetect.detect(r, c).isNone)
+    }
+
+    @Test fun sliverIgnored() {
+        val (r, c) = frame(90, 1, 160, 0)
+        assertTrue(BarDetect.detect(r, c).isNone)
+    }
+
+    @Test fun latchNeedsSustainedDetection() {
+        val latch = CropLatch(needed = 3)
+        val crop = Crop(0f, 0.13f, 0f, 0.13f)
+        assertNull(latch.offer(crop))
+        assertNull(latch.offer(Crop.NONE)) // interruption resets
+        assertNull(latch.offer(crop))
+        assertNull(latch.offer(crop))
+        assertEquals(crop, latch.offer(crop))
+        assertEquals(crop, latch.offer(Crop.NONE)) // latched for the file
+    }
+}
+
+class ResumeStateTest {
+    @Test fun finishedVideoLeavesList() {
+        val s = ResumeState().withPosition(ResumeEntry("u", "Film", 500_000, 600_000, 1))
+        assertEquals(500_000, s.positionFor("u"))
+        val done = s.withPosition(ResumeEntry("u", "Film", 599_000, 600_000, 2))
+        assertEquals(0, done.positionFor("u"))
+    }
+
+    @Test fun barelyStartedNotSaved() {
+        val s = ResumeState().withPosition(ResumeEntry("u", "Film", 2_000, 600_000, 1))
+        assertTrue(s.entries.isEmpty())
+    }
+
+    @Test fun newestFirstAndCapped() {
+        var s = ResumeState()
+        for (i in 1..60) s = s.withPosition(ResumeEntry("u$i", "F$i", 60_000, 600_000, i.toLong()))
+        assertEquals(ResumeState.MAX_ENTRIES, s.entries.size)
+        assertEquals("u60", s.entries.first().uri)
+    }
+}
