@@ -1,0 +1,14 @@
+// DuoVisium Player — library catalogue policy (Laghu state pattern).
+// The Kotlin host holds this state as immutable values and persists each
+// snapshot; no compiled Laghu module is claimed.
+state LibraryEntry { uri: Text, file_name: Text, title: Text, year: Int,
+                     folder_uri: Text, folder_name: Text, sidecar_uri: Text }
+state LibraryState { folders: List<Text>, entries: List<LibraryEntry>,
+                     streams: List<Text> }
+policy with_folder(state: LibraryState, tree_uri: Text) -> LibraryState
+policy with_scan(state: LibraryState, folder_uri: Text,
+                 found: List<LibraryEntry>) -> LibraryState
+policy with_stream(state: LibraryState, url: Text) -> LibraryState
+// Poster cache: each poster <= 40 KB, at most 500 posters / 20 MB total,
+// oldest evicted first. Tap plays one film and stops; only an explicit
+// Play folder queues a folder with auto-next.

@@ -1,0 +1,12 @@
+// DuoVisium Player — Cinema Mode policy (Laghu state pattern).
+// The Kotlin host holds this state as immutable values and persists each
+// snapshot; no compiled Laghu module is claimed.
+state CinemaSettings { default_on: Bool, preset: Text, night: Bool,
+                       intensity: Float }
+state CinemaPerVideo { uri: Text, on: Bool?, preset: Text?, night: Bool?,
+                       zoom: Float, pan_x: Float, pan_y: Float }
+policy cinema_on(state, uri) -> Bool   // per-video wins over global default
+policy preset_for(state, uri) -> Text  // per-video wins; no genre detection
+policy night_for(state, uri) -> Bool   // Night layers over any preset
+// One toggle switches 2:1 framing + cinema audio together. Horror leaves
+// dynamics untouched. Bluetooth/receiver output bypasses cinema audio.
