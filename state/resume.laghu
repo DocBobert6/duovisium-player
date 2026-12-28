@@ -1,0 +1,20 @@
+// DuoVisium Player — resume state policy (Laghu state brain).
+// The Kotlin host holds this state as an immutable value and persists
+// each new snapshot; policy lives here, platform work lives in the host.
+
+state ResumeEntry {
+    uri: Text,
+    title: Text,
+    position_ms: Int,
+    duration_ms: Int,
+    updated_at: Int,
+}
+
+state ResumeState {
+    entries: List<ResumeEntry>,   // newest first, capped at 50
+}
+
+// A video leaves the resume list once finished, and never enters it
+// from the first five seconds. One entry per uri; newest wins.
+policy with_position(state: ResumeState, entry: ResumeEntry) -> ResumeState
+policy position_for(state: ResumeState, uri: Text) -> Int
