@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Depthform: layered warm depth, one light source from top -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><gradient android:startColor="#2A211A" android:centerColor="#1C1611" android:endColor="#100C09" android:angle="270"/></shape></item>
+    <item android:top="0dp" android:bottom="420dp"><shape><gradient android:startColor="#3D2E20" android:endColor="#00000000" android:angle="270"/></shape></item>
+</layer-list>
