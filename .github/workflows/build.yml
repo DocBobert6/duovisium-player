@@ -1,0 +1,68 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Gradle 8.9
+        run: |
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
+      - name: Unit tests + startup gate
+        run: gradle :app:testReleaseUnitTest --stacktrace
+      - name: Decode signing key
+        if: env.KEYSTORE_BASE64 != ''
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > /tmp/release.keystore
+      - name: Assemble release APK
+        env:
+          KEYSTORE_PATH: /tmp/release.keystore
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ ! -f /tmp/release.keystore ]; then unset KEYSTORE_PATH; fi
+          gradle :app:assembleRelease --stacktrace
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
+          cp "$APK" "DuoVisium-Player-0.4.1.apk"
+          ls -l DuoVisium-Player-0.4.1.apk
+      - name: Dex-register guard (no app method over 255 registers)
+        run: |
+          pip install --quiet androguard loguru
+          python3 scripts/dex_guard.py DuoVisium-Player-0.4.1.apk app/duovisium
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DuoVisium-Player-0.4.1
+          path: DuoVisium-Player-0.4.1.apk
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: DuoVisium-Player-0.4.1.apk
+          body: |
+            ## Improvements
+            - Cinema Mode fills the screen the moment it is switched on, and zoom/pan reframing works with sliders, pinch, and drag.
+            - Bubble Glass is stronger and responds live to its intensity slider.
+            - Night mode tames loud peaks much more clearly while dialogue stays up.
+
+            ## Bug fixes
+            - Various bug fixes and stability improvements.
+
+            ## Maintenance
+            - General maintenance.
